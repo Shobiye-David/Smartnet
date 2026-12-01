@@ -1,0 +1,8 @@
+model,accuracy,precision,recall,f1,val_f1,pred_latency_ms,train_s
+Reference only: 'stays the same' (not a model),0.9497,0.8425,0.8435,0.843,,0.0,0.0
+Decision Tree,0.9237,0.799,0.8614,0.8133,0.8272,0.1544,1.5607
+Random Forest,0.9354,0.8234,0.8727,0.8348,0.8479,3.4742,19.0056
+Gradient Boosting,0.9574,0.8798,0.8407,0.8593,0.8752,0.5199,24.885
+XGBoost,0.9577,0.8862,0.8373,0.8604,0.8787,0.3606,5.3798
+Artificial Neural Network (ANN),0.9564,0.8909,0.8208,0.853,0.8765,0.1766,47.6186
+SVM,0.895,0.7945,0.8358,0.7767,0.7844,0.2671,8.6486

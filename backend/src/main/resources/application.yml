@@ -1,0 +1,35 @@
+server:
+  port: 8080
+spring:
+  config:
+    import: optional:file:.env[.properties],optional:file:../.env[.properties]
+  application:
+    name: smartnet-backend
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/smartnet}
+    username: ${DB_USER:smartnet}
+    password: ${DB_PASSWORD:smartnet}
+  sql:
+    init:
+      mode: always                       # build the tables automatically on every start
+      schema-locations: classpath:schema.sql   # a copy of db/init.sql; every statement is IF NOT EXISTS, so it is safe to repeat
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none        # the schema comes from db/init.sql
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+smartnet:
+  engine-url: ${ENGINE_URL:http://localhost:8000}
+  jwt-secret: ${JWT_SECRET:change-this-secret-it-must-be-at-least-32-bytes-long}
+  jwt-expiry-minutes: 480
+  admin-username: ${ADMIN_USERNAME:}
+  admin-password: ${ADMIN_PASSWORD:}
+  persist-telemetry: ${PERSIST_TELEMETRY:true}
+  # metrics = one summary row per second + routing decisions (tiny, safe for free-tier databases)
+  # full    = also every link, prediction and allocation each second (about 40 rows/s)
+  persist-level: ${PERSIST_LEVEL:metrics}
+  cors-origins: ${CORS_ORIGINS:http://localhost:5173,http://localhost:3000}
