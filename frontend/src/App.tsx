@@ -38,6 +38,8 @@ function Login({ onAuth }: { onAuth: (a: Auth) => void }) {
   const [u, setU] = useState('')
   const [p, setP] = useState('')
   const [confirm, setConfirm] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [showConfirm, setShowConfirm] = useState(false)
   const [registering, setRegistering] = useState(false)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
@@ -53,8 +55,8 @@ function Login({ onAuth }: { onAuth: (a: Auth) => void }) {
       <p className="muted">Machine-learning routing on a simulated network.</p>
       <form onSubmit={e => { e.preventDefault(); if (registering && p !== confirm) { setErr('Passwords do not match.'); return } void go(registering ? '/api/auth/register' : '/api/auth/login', { username: u, password: p }) }}>
         <label>Username<input value={u} onChange={e => setU(e.target.value)} autoComplete="username" minLength={registering ? 3 : undefined} maxLength={50} spellCheck={false} autoFocus required /></label>
-        <label>Password<input type="password" value={p} onChange={e => setP(e.target.value)} autoComplete={registering ? 'new-password' : 'current-password'} minLength={registering ? 8 : undefined} maxLength={72} required /></label>
-        {registering && <label>Confirm password<input type="password" value={confirm} onChange={e => setConfirm(e.target.value)} autoComplete="new-password" minLength={8} maxLength={72} required /></label>}
+        <label>Password<div className="password-field"><input type={showPassword ? 'text' : 'password'} value={p} onChange={e => setP(e.target.value)} autoComplete={registering ? 'new-password' : 'current-password'} minLength={registering ? 8 : undefined} maxLength={72} required /><button className="password-toggle" type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onMouseDown={e => e.preventDefault()} onClick={() => setShowPassword(v => !v)}><Icon n={showPassword ? 'eyeOff' : 'eye'} /></button></div></label>
+        {registering && <label>Confirm password<div className="password-field"><input type={showConfirm ? 'text' : 'password'} value={confirm} onChange={e => setConfirm(e.target.value)} autoComplete="new-password" minLength={8} maxLength={72} required /><button className="password-toggle" type="button" aria-label={showConfirm ? 'Hide confirm password' : 'Show confirm password'} aria-pressed={showConfirm} onMouseDown={e => e.preventDefault()} onClick={() => setShowConfirm(v => !v)}><Icon n={showConfirm ? 'eyeOff' : 'eye'} /></button></div></label>}
         <button className="primary" type="submit" disabled={busy}>{busy ? (registering ? 'Creating account…' : 'Signing in…') : (registering ? 'Create account' : 'Sign in')}</button>
       </form>
       <button className="ghost" onClick={() => { setErr(''); setRegistering(v => !v) }} disabled={busy}>{registering ? 'Already have an account? Sign in' : 'New here? Create an account'}</button>

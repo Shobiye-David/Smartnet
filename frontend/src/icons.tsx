@@ -11,6 +11,8 @@ const P: Record<string, JSX.Element> = {
   compare: <path d="M6 20V10M12 20V4M18 20v-7" />,
   traffic: <><path d="M3 12h4l3-8 4 16 3-8h4" /><path d="M3 21h18" /></>,
   info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></>,
+  eye: <><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z" /><circle cx="12" cy="12" r="3" /></>,
+  eyeOff: <><path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8" /><path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a14.7 14.7 0 0 1-3.1 3.8M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7c1.5 0 2.8-.4 4-1" /></>,
   chev: <path d="M6 15l6-6 6 6" />,
 }
 export function Icon({ n }: { n: string }) {
