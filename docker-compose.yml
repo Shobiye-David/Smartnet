@@ -1,0 +1,64 @@
+# Start everything:  docker compose up --build
+#   db       OPTIONAL local PostgreSQL 16 (profile local-db). Hosted Neon/Supabase needs no container.
+#   engine   Python: network simulator + trained ML model (FastAPI)     http://localhost:8000/docs
+#   backend  Spring Boot: login (JWT), REST API, live stream, saves runs  http://localhost:8080
+#   frontend Nginx-served React app                                   http://localhost:3000
+services:
+  # Local database. Only starts with:  docker compose --profile local-db up --build
+  # Skip it when you use Neon or Supabase (set DATABASE_URL in .env instead).
+  db:
+    profiles: ["local-db"]
+    image: postgres:16
+    container_name: smartnet-db
+    environment:
+      POSTGRES_USER: smartnet
+      POSTGRES_PASSWORD: smartnet
+      POSTGRES_DB: smartnet
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U smartnet"]
+      interval: 5s
+      retries: 10
+
+  engine:
+    build: ./engine
+    container_name: smartnet-engine
+    ports: ["8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    container_name: smartnet-backend
+    restart: on-failure
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env (see .env.example)}
+      PERSIST_LEVEL: ${PERSIST_LEVEL:-metrics}
+      ENGINE_URL: http://engine:8000
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:?Set ADMIN_USERNAME in .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
+    ports: ["8080:8080"]
+    depends_on:
+      engine: {condition: service_healthy}
+
+  frontend:
+    build: ./frontend
+    container_name: smartnet-frontend
+    restart: unless-stopped
+    ports: ["3000:80"]
+    depends_on:
+      backend: {condition: service_started}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  pgdata:
