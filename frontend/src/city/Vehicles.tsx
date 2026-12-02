@@ -11,6 +11,7 @@ import { PER, Y_ROAD } from './palette'
 
 export type VT = 'bus' | 'van' | 'truck' | 'car' | 'bike'
 const SC = 1.15
+const isConnectionEstimate = (app: string) => app.startsWith('Browser connection estimate') || app === 'Presenter laptop (live)'
 
 const wheel = (x: number, z: number, r = 0.07) => (
   <mesh key={`${x}${z}`} position={[x, r, z]} rotation={[Math.PI / 2, 0, 0]} castShadow><cylinderGeometry args={[r, r, 0.06, 12]} /><meshStandardMaterial color="#111827" /></mesh>
@@ -74,13 +75,14 @@ export function Fleet({ topo, snap, layout }: { topo: Topology; snap: Snapshot; 
   const sim = useMemo(() => new Traffic(makeNet(topo, layout)), [topo, layout])
   const fresh = useRef(true)
   const acc = useRef(0)
-  const sig = snap.flows.map(f => f.id + f.app).join('|')
-  const kinds = useMemo(() => snap.flows.map(f => ({ id: f.id, type: (VEHICLE[f.app] ?? 'car') as VT })), [sig]) // eslint-disable-line
+  const visibleFlows = snap.flows.filter(f => !isConnectionEstimate(f.app))
+  const sig = visibleFlows.map(f => f.id + f.app).join('|')
+  const kinds = useMemo(() => visibleFlows.map(f => ({ id: f.id, type: (VEHICLE[f.app] ?? 'car') as VT })), [sig]) // eslint-disable-line
   useEffect(() => { fresh.current = true }, [sim])
 
   // New snapshot: tell the simulation each flow's route and how many vehicles it deserves (fewer = traffic being lost).
   useEffect(() => {
-    snap.flows.forEach((f, fi) => {
+    visibleFlows.forEach((f, fi) => {
       const type = (VEHICLE[f.app] ?? 'car') as VT
       sim.setFlow(f.id, type, f.src, f.path_links, fi, 0)
       const len = sim.routeLength(f.id)
@@ -90,7 +92,7 @@ export function Fleet({ topo, snap, layout }: { topo: Topology; snap: Snapshot; 
       sim.setFlow(f.id, type, f.src, f.path_links, fi, len ? n : 0, load, 1 - f.delivered_pct / 100)
       for (let b = 0; b < PER; b++) sim.slot(f.id, b)
     })
-    sim.dropFlowsExcept(new Set(snap.flows.map(f => f.id)))
+    sim.dropFlowsExcept(new Set(visibleFlows.map(f => f.id)))
     sim.closed = new Set(snap.links.filter(l => l.status === 'failed').map(l => l.id))
     sim.linkState = new Map(snap.links.map(l => [l.id, { congestion: l.congestion, capacity: l.capacity / (topo.links.find(t => t.id === l.id)?.capacity || 1), loss: l.packet_loss_pct }]))
     if (fresh.current) { fresh.current = false; sim.warm(12) } // start with traffic already on the roads
