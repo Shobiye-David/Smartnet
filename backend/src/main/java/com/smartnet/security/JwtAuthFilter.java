@@ -29,8 +29,9 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         String header = req.getHeader("Authorization");
         if (header != null && header.startsWith("Bearer ")) {
             token = header.substring(7);
-        } else if (req.getRequestURI().equals("/api/session/stream")) {
-            // The browser's EventSource cannot send headers, so the live stream accepts ?token=
+        } else if (req.getRequestURI().equals("/api/session/stream")
+                || req.getRequestURI().equals("/api/private/session/stream")) {
+            // The browser's EventSource cannot send headers, so simulation streams accept ?token=
             token = req.getParameter("token");
         }
         if (token != null) {
