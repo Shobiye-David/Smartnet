@@ -120,6 +120,6 @@ def default_network(live: bool = False) -> tuple[Topology, list[Flow]]:
         ("D3", "C1", "Web browsing", 2, 40),
     ]
     if live:  # The live presenter flow follows the synthetic traffic.
-        flow_spec.append(("GW", "A1", "Presenter laptop (live)", 2, 40))
+        flow_spec.append(("GW", "A1", "Browser connection estimate (simulated)", 2, 40))
     flows = [Flow(i, idx[s], idx[d], app, p, bw) for i, (s, d, app, p, bw) in enumerate(flow_spec)]
     return Topology(nodes, links), flows
