@@ -10,6 +10,11 @@ import { ApiError, call, detectProvider, type Auth, type ScenarioOption, type Se
 const NB = '\u00A0' // non-breaking space between a number and its unit
 const pretty = (name: string) => name.replace('-', '–')
 const KEY = 'smartnet-auth'
+const SCOPE_KEY = 'smartnet-simulation-scope'
+const initScope = (): 'shared' | 'private' => {
+  try { return sessionStorage.getItem(SCOPE_KEY) === 'private' ? 'private' : 'shared' } catch { return 'shared' }
+}
+const isConnectionEstimate = (app: string) => app.startsWith('Browser connection estimate') || app === 'Presenter laptop (live)'
 function bandwidthRows(flows: Snapshot['flows']) {
   const groups = new Map<string, Snapshot['flows']>()
   for (const flow of flows) {
@@ -73,8 +78,8 @@ function Live({ auth, onLogout, theme, setTheme, view, setView }: { auth: Auth; 
   const [scenarios, setScenarios] = useState<ScenarioOption[]>([])
   const [selectedScenario, setSelectedScenario] = useState('normal')
   const [selectedSource, setSelectedSource] = useState<'synthetic' | 'live' | 'admin'>('live')
-  const [scope, setScope] = useState<'shared' | 'private'>('shared')
-  const [selectedScope, setSelectedScope] = useState<'shared' | 'private'>('shared')
+  const [scope, setScope] = useState<'shared' | 'private'>(initScope)
+  const [selectedScope, setSelectedScope] = useState<'shared' | 'private'>(initScope)
   const [adminLinkAvailable, setAdminLinkAvailable] = useState(false)
   const [configBusy, setConfigBusy] = useState(false)
   const trafficPickerRef = useRef<HTMLDetailsElement>(null)
@@ -174,6 +179,17 @@ function Live({ auth, onLogout, theme, setTheme, view, setView }: { auth: Auth; 
     let dead = false
     ;(async () => {
       try {
+        // If this is an older tab without a remembered scope, restore an active
+        // viewer-owned run before falling back to the shared demo.
+        let rememberedScope: string | null = null
+        try { rememberedScope = sessionStorage.getItem(SCOPE_KEY) } catch { /* ignore */ }
+        if (!admin && !rememberedScope && scope === 'shared') {
+          const privateState = await call<SessionState>('/api/private/session/state', { token })
+          if (privateState.active) {
+            if (!dead) { setScope('private'); setSelectedScope('private') }
+            return
+          }
+        }
         const [t, availableScenarios] = await Promise.all([
           call<Topology>('/api/topology', { token }),
           call<ScenarioOption[]>('/api/scenarios', { token }),
@@ -221,6 +237,7 @@ function Live({ auth, onLogout, theme, setTheme, view, setView }: { auth: Auth; 
       })
       setSession(next)
       setScope(selectedScope)
+      try { sessionStorage.setItem(SCOPE_KEY, selectedScope) } catch { /* ignore */ }
       setSnap(null)
       setHistoryPoints([])
       setEventMarks([])
@@ -361,7 +378,7 @@ function Live({ auth, onLogout, theme, setTheme, view, setView }: { auth: Auth; 
           )}
           <h2>{W.share}</h2>
           <ul className="flows">
-            {bandwidthRows(snap!.flows).map(({flow:f, delivered}) => (
+            {bandwidthRows(snap!.flows.filter(f => !isConnectionEstimate(f.app))).map(({flow:f, delivered}) => (
               <li key={f.id}>
                 <div className="flow-head"><span>{f.app}{view === 'expressive' ? ` · ${VEHICLE[f.app] ?? 'car'}` : ''}{f.priority === 1 ? ' · priority' : ''}</span><span>{Math.round(delivered)}{NB}%</span></div>
                 <div className="bar" role="progressbar" aria-label={`${f.app} delivered`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(delivered)}>
@@ -372,7 +389,7 @@ function Live({ auth, onLogout, theme, setTheme, view, setView }: { auth: Auth; 
           </ul>
           </div>
         </>}
-        <p className="muted small meta more">Traffic: {session?.scenario ?? '—'} · {session?.source === 'live' ? 'Admin live connection' : session?.source ?? '—'}<br />Your connection: {provider === undefined ? 'detecting…' : provider ?? 'not available'}<br />Model: {session?.model ?? '—'}</p>
+        <p className="muted small meta more">Traffic: {session?.scenario ?? '—'} · {session?.source === 'live' ? session.measurementProvider === 'admin' || scope === 'shared' ? 'Admin live connection' : 'Your live connection' : session?.source ?? '—'}<br />Your connection: {provider === undefined ? 'detecting…' : provider ?? 'not available'}<br />Model: {session?.model ?? '—'}</p>
         <button className="ghost small" onClick={onLogout}>Sign out ({auth.username})</button>
       </aside>
       <Compare token={token} view={view} open={cmp} onClose={() => setCmp(false)} />
