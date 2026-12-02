@@ -1,47 +1,72 @@
-# Deploying SmartNet on Render (3 web services)
+# Deploying SmartNet on Render as ONE service
 
-Render builds one Dockerfile per service, so each folder becomes its own service. Create them in this order,
-because each one needs the address of the one before it.
+SmartNet now runs as a single Docker service: the website, login, API, live stream, simulator and ML model all live
+in one Python process (`engine/server/`). Your Neon database stays as it is.
 
-## 0. Before you start
-- Copy the files from this update into your repo. Delete `frontend/nginx.conf` (replaced by `nginx.conf.template`).
-- Stop tracking build output:  `git rm -r --cached backend/target`  then commit and push.
-- Have your Neon connection string ready. Never put it in the repo; it goes in Render's environment settings only.
+**Why one service.** Render's free plan puts every service to sleep after 15 minutes without inbound traffic, and each
+one has to be woken separately. It also gives each service 512 MB of memory, which is not enough for a Java backend and
+the Python engine side by side. One Python process uses about 200 MB and wakes once (about a minute). Because the same
+service serves the web page, once the page appears everything behind it is already awake.
 
-## 1. Engine (Python)
-New > Web Service > pick your repo > **Language: Docker** > **Root Directory: `engine`** > Instance type: Free.
-Advanced > Health Check Path: `/health`. Create. Copy its URL, e.g. `https://smartnet-engine-xxxx.onrender.com`.
+## 1. Add the files on GitHub
+Add file > Upload files, drag in the folders from the zip (they keep their paths), and Commit.
 
-## 2. Backend (Spring Boot)
-New > Web Service > same repo > Docker > **Root Directory: `backend`** > Free > Health Check Path: `/actuator/health`.
-Environment variables:
+| File | What it is |
+|---|---|
+| `Dockerfile` | builds the website and the service together |
+| `.dockerignore` | keeps the build small |
+| `engine/requirements-deploy.txt` | the packages the service needs at run time |
+| `engine/server/*.py`, `engine/server/schema.sql` | login, API, live stream, saving runs |
+| `docs/DEPLOY_RENDER.md` | this file |
+| `.github/workflows/wake.yml` | optional wake button (step 4) |
+
+Nothing existing has to be edited. The `backend/` folder, `frontend/Dockerfile` and `docker-compose.yml` are no longer
+used by Render and can stay or be deleted later.
+
+## 2. Render
+1. **Delete the three old services** (engine, backend, frontend). Free instance hours are shared by the whole workspace.
+2. New > Web Service > pick the repo > **Language: Docker** > **Root Directory: leave empty** > Instance type: **Free**.
+3. Advanced > **Health Check Path: `/health`**.
+4. Environment variables:
+
 | Name | Value |
 |---|---|
 | `DATABASE_URL` | your Neon string, exactly as Neon shows it |
-| `ENGINE_URL` | the engine URL from step 1 (https, no trailing slash) |
+| `ADMIN_USERNAME` | your admin login name (3 to 50 letters, numbers, `.` `-` `_`) |
+| `ADMIN_PASSWORD` | 8 or more characters |
 | `JWT_SECRET` | a long random string (32+ characters) |
-| `ADMIN_USERNAME` | your admin login name |
-| `ADMIN_PASSWORD` | at least 8 characters |
-| `PERSIST_LEVEL` | `metrics` |
-Copy its URL, e.g. `https://smartnet-backend-xxxx.onrender.com`.
+| `PERSIST_LEVEL` | `metrics` (optional, this is the default) |
 
-## 3. Frontend (nginx)
-New > Web Service > same repo > Docker > **Root Directory: `frontend`** > Free > Health Check Path: `/health`.
-| Name | Value |
-|---|---|
-| `BACKEND_URL` | the backend URL from step 2, e.g. `https://smartnet-backend-xxxx.onrender.com` (no trailing slash) |
-| `BACKEND_HOST` | the same address without `https://`, e.g. `smartnet-backend-xxxx.onrender.com` |
-Open the frontend URL. That is the link you share.
+Do not set `PORT`. Render sets it. `BACKEND_URL`, `BACKEND_HOST` and `ENGINE_URL` are no longer used.
 
-Do NOT set `PORT` on any service. Render sets it and all three services now read it.
+5. Create Web Service. The first build takes several minutes. Open the service URL: that is the link you share.
 
-## Free-plan behaviour (Render docs, checked today)
-- Free web services have 512 MB RAM and sleep after 15 minutes without traffic. The first request after sleep waits for a cold start.
-  Before presenting, open `<engine>/health`, then `<backend>/actuator/health`, then the frontend, and wait until each answers.
-- Free services share a monthly allowance of free instance hours.
-- Free services reach each other over the public internet (that is why the URLs above are https).
+Everyone signs in again once after the switch. Existing accounts and run history are kept.
 
-## Known risks
-- If the engine sleeps and wakes while the backend stays up, the backend's session is gone and ticks fail. Restart the backend (or press Stop then start a session) to recover. A permanent fix is a small backend change (recreate the session on a 404 from the engine).
-- The engine URL is public. Anyone who finds it can create simulation sessions (capped at 20). Fine for a demo, not for production.
-- For the real defence, running locally is still the safest option. Use Render for sharing a link.
+## 3. What happens when it sleeps
+- First visit after sleep: Render shows its "waking up" page for about a minute, then the real site loads. Sign-in may take a few extra seconds while Neon wakes.
+- The shared demo is gone after a sleep. Viewers automatically get a calm default demo. An admin can start Live or any scenario again.
+- A run that was open when the service slept is closed automatically on the next start, and appears in Run history.
+- While someone watches, the service pings itself every 8 minutes so a long demo is not cut off.
+- With nobody watching, the simulation stops ticking, and after 5 minutes the shared demo is closed and saved.
+
+## 4. Optional: wake it before you present
+Repository Settings > Secrets and variables > Actions > Variables > add `SMARTNET_URL` = your service URL.
+Then Actions > Wake SmartNet > Run workflow, a few minutes before you start. The workflow also has a commented-out
+schedule if you want it kept awake on a timetable. Keeping it awake all day uses free hours: one service running
+non-stop is about 730 to 744 of your 750 monthly hours, so prefer a daytime schedule.
+
+## 5. If something is wrong
+Open the service's Logs. A start-up problem names the setting at fault, for example `ADMIN_PASSWORD must be at least 8 characters`.
+- Sign-in says wrong password after the switch: `ADMIN_USERNAME` and `ADMIN_PASSWORD` are applied at every start. Check them.
+- Compare takes longer than on your laptop: the free plan has a fraction of a CPU.
+
+## Run it locally
+    docker build -t smartnet .
+    docker run --rm -p 10000:10000 -e DATABASE_URL=... -e ADMIN_USERNAME=... -e ADMIN_PASSWORD=... -e JWT_SECRET=... smartnet
+Or without Docker: build the site (`npm run build` in `frontend`), then from `engine`:
+`STATIC_DIR=../frontend/dist uvicorn server.main:app --port 8000`.
+
+## Note
+`db/init.sql` is older than the schema the app needs (it lacks the run summary columns). The service applies the current schema,
+`engine/server/schema.sql`, on every start, so Neon needs nothing run by hand. Only the optional local database in `docker-compose.yml` uses `db/init.sql`.

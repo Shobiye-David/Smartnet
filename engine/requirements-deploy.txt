@@ -1,0 +1,13 @@
+# Runtime packages for the single deployed service (see ../Dockerfile).
+# requirements.txt stays as it is for development and for training the model.
+numpy>=1.26
+pandas>=2.1
+scikit-learn>=1.4
+joblib>=1.3
+# xgboost-cpu is the same `xgboost` module without the large GPU libraries, so the build is smaller and faster.
+xgboost-cpu>=2.1
+psycopg2-binary>=2.9
+fastapi>=0.110
+uvicorn>=0.29
+PyJWT>=2.8
+bcrypt>=4.0
